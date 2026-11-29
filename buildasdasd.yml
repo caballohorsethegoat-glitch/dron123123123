@@ -1,0 +1,53 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Si subiste el .zip del mod al repo (evita el limite de 100 archivos de GitHub), se descomprime solo.
+      - name: Preparar codigo
+        run: |
+          mkdir -p "$RUNNER_TEMP/src"
+          ZIP=$(find . -maxdepth 3 -name '*.zip' -not -path './.git/*' | head -1)
+          if [ -n "$ZIP" ]; then
+            echo "Usando zip: $ZIP"
+            unzip -q -o "$ZIP" -d "$RUNNER_TEMP/src"
+          else
+            cp -r . "$RUNNER_TEMP/src"
+          fi
+          DIR=$(dirname "$(find "$RUNNER_TEMP/src" -name build.gradle -not -path '*/.git/*' | head -1)")
+          echo "Proyecto en: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+
+      - name: Verificar que no falten archivos
+        run: |
+          cd "$PROJECT_DIR"
+          test -f src/main/resources/fabric.mod.json || { echo "::error::FALTA src/main/resources/fabric.mod.json (la subida a GitHub quedo incompleta)"; exit 1; }
+          echo "Archivos en src/main/resources: $(find src/main/resources -type f | wc -l)"
+          echo "Archivos .java: $(find src/main/java -name '*.java' | wc -l)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Compilar
+        run: gradle build -p "$PROJECT_DIR"
+
+      - name: Verificar el jar
+        run: |
+          cd "$PROJECT_DIR/build/libs"
+          JAR=$(ls *.jar | grep -v -e sources -e dev | head -1)
+          echo "Jar: $JAR"
+          unzip -l "$JAR" | grep -E "fabric.mod.json|com/dronmod/DronMod.class" || { echo "::error::El jar no tiene fabric.mod.json o las clases del mod"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/out" && cp "$JAR" "$GITHUB_WORKSPACE/out/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dron-mod
+          path: out/*.jar
