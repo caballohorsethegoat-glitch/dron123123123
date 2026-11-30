@@ -15,7 +15,13 @@ jobs:
       # busca la carpeta del proyecto (donde esta settings.gradle), este en la raiz o dentro de "dron/"
       - name: Compilar
         run: |
-          DIR=$(dirname "$(find . -name settings.gradle -not -path './.git/*' | head -n 1)")
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$F" ]; then
+            echo "::error::No hay settings.gradle en el repositorio. Archivos que si hay:"
+            find . -maxdepth 2 -not -path './.git*' | head -50
+            exit 1
+          fi
+          DIR=$(dirname "$F")
           echo "Proyecto en: $DIR"
           gradle build --no-daemon -p "$DIR"
       - uses: actions/upload-artifact@v4
