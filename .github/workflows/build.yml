@@ -17,6 +17,15 @@ jobs:
         run: |
           F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
           if [ -z "$F" ]; then
+            # el proyecto se subio como .zip sin descomprimir: se descomprime aqui
+            Z=$(ls -t ./*.zip 2>/dev/null | head -n 1)
+            if [ -n "$Z" ]; then
+              echo "Descomprimiendo $Z"
+              mkdir -p _src && unzip -q -o "$Z" -d _src
+              F=$(find _src -name settings.gradle | head -n 1)
+            fi
+          fi
+          if [ -z "$F" ]; then
             echo "::error::No hay settings.gradle en el repositorio. Archivos que si hay:"
             find . -maxdepth 2 -not -path './.git*' | head -50
             exit 1
