@@ -9,17 +9,43 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Ver qué hay en el repo
+        run: find . -not -path "./.git/*" -maxdepth 3 | sort
+
+      - name: Localizar el proyecto
+        run: |
+          if ! find . -name settings.gradle -not -path "./.git/*" | grep -q .; then
+            ZIP=$(find . -name "*.zip" -not -path "./.git/*" | head -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Descomprimiendo $ZIP"
+              unzip -o "$ZIP" -d proyecto_descomprimido
+            fi
+          fi
+          SETTINGS=$(find . -name settings.gradle -not -path "./.git/*" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "No se encontró settings.gradle en ninguna parte del repo"
+            exit 1
+          fi
+          DIR=$(dirname "$SETTINGS")
+          echo "Proyecto en: $DIR"
+          echo "PROYECTO_DIR=$DIR" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.12.1
+
       - name: Compilar
+        working-directory: ${{ env.PROYECTO_DIR }}
         run: gradle build --no-daemon
+
       - name: Guardar el .jar
         uses: actions/upload-artifact@v4
         with:
           name: ciudad-dormida
-          path: build/libs/*.jar
+          path: ${{ env.PROYECTO_DIR }}/build/libs/*.jar
