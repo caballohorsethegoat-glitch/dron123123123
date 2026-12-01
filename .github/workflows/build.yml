@@ -1,41 +1,33 @@
-name: build
-on: [push, workflow_dispatch]
+name: Descomprimir y compilar
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Descomprimir el zip
+        run: unzip -o ciudad-dormida-v0_1.zip -d proyecto
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.10.2
-      # busca la carpeta del proyecto (donde esta settings.gradle), este en la raiz o dentro de "dron/"
+          gradle-version: 8.12.1
+
       - name: Compilar
-        run: |
-          F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
-          if [ -z "$F" ]; then
-            # el proyecto se subio como .zip sin descomprimir: se descomprime aqui
-            Z=$(ls -t ./*.zip 2>/dev/null | head -n 1)
-            if [ -n "$Z" ]; then
-              echo "Descomprimiendo $Z"
-              mkdir -p _src && unzip -q -o "$Z" -d _src
-              F=$(find _src -name settings.gradle | head -n 1)
-            fi
-          fi
-          if [ -z "$F" ]; then
-            echo "::error::No hay settings.gradle en el repositorio. Archivos que si hay:"
-            find . -maxdepth 2 -not -path './.git*' | head -50
-            exit 1
-          fi
-          DIR=$(dirname "$F")
-          echo "Proyecto en: $DIR"
-          gradle build --no-daemon -p "$DIR"
-      - uses: actions/upload-artifact@v4
+        working-directory: proyecto
+        run: gradle build --no-daemon
+
+      - name: Guardar el .jar
+        uses: actions/upload-artifact@v4
         with:
-          name: dron-mod
-          path: |
-            **/build/libs/*.jar
-            !**/build/libs/*-sources.jar
+          name: ciudad-dormida
+          path: proyecto/build/libs/*.jar
