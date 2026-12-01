@@ -10,8 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ver qué hay en el repo
+        run: ls -la && find . -name "*.zip" -not -path "./.git/*"
+
       - name: Descomprimir el zip
-        run: unzip -o ciudad-dormida-v0_1.zip -d proyecto
+        run: |
+          ZIP=$(find . -name "*.zip" -not -path "./.git/*" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No hay ningún .zip en el repositorio"
+            exit 1
+          fi
+          echo "Descomprimiendo: $ZIP"
+          unzip -o "$ZIP" -d proyecto
 
       - uses: actions/setup-java@v4
         with:
@@ -29,5 +39,3 @@ jobs:
       - name: Guardar el .jar
         uses: actions/upload-artifact@v4
         with:
-          name: ciudad-dormida
-          path: proyecto/build/libs/*.jar
